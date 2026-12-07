@@ -15,6 +15,7 @@ using Bitvavo.Net.Interfaces;
 using Bitvavo.Net.Interfaces.Clients;
 using Bitvavo.Net.Objects.Options;
 using Bitvavo.Net.SymbolOrderBooks;
+using CryptoExchange.Net.OrderBook.V2.Interfaces;
 
 namespace Microsoft.Extensions.DependencyInjection
 {
@@ -77,6 +78,7 @@ namespace Microsoft.Extensions.DependencyInjection
             }).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             services.Add(new ServiceDescriptor(typeof(IBitvavoSocketClient), x => { return new BitvavoSocketClient(x.GetRequiredService<IOptions<BitvavoSocketOptions>>(), x.GetRequiredService<ILoggerFactory>()); }, socketClientLifeTime ?? ServiceLifetime.Singleton));
 
+            services.AddTransient<IClientOrderBookFactory, BitvavoClientOrderBookFactory>();
             services.AddTransient<IBitvavoOrderBookFactory, BitvavoOrderBookFactory>();
             services.AddTransient<ITrackerFactory, BitvavoTrackerFactory>();
             services.AddTransient<IBitvavoTrackerFactory, BitvavoTrackerFactory>();

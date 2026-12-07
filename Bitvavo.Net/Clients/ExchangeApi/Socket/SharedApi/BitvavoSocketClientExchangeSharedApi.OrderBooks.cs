@@ -11,10 +11,9 @@ namespace Bitvavo.Net.Clients.ExchangeApi
     internal partial class BitvavoSocketClientExchangeSharedApi
     {
         public SubscribeIncrementalOrderBookOptions SubscribeIncrementalOrderBookOptions { get; } =
-            new SubscribeIncrementalOrderBookOptions(_exchangeName, false, [], SharedOrderBookSubscriptionType.OnlyIncremental)
+            new SubscribeIncrementalOrderBookOptions(_exchangeName, false, [], true, SharedOrderBookSubscriptionType.OnlyIncremental)
             {
-                SupportsMultipleSymbols = true,
-                ParameterRuleOverrides = [RequestParameterRuleOverride<SubscribeOrderBookRequest>.NotSupported(x => x.Limit)]
+                SupportsMultipleSymbols = true
             };
 
         public Task<WebSocketResult<UpdateSubscription>> SubscribeToIncrementalOrderBookUpdatesAsync(

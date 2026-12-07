@@ -354,11 +354,16 @@ namespace Bitvavo.Net.Clients.ExchangeApi
         }
 
         private DataEvent<T> CreateUpdate<T>(string channel, string symbol, DateTime receiveTime, string? originalData, T update, DateTime? timestamp, long? sequenceNumber = null)
-            => new DataEvent<T>(BitvavoExchange.Metadata.Id, update, receiveTime, originalData)
-                .WithUpdateType(SocketUpdateType.Update)
-                .WithStreamId(channel)
-                .WithSymbol(symbol)
-                .WithSequenceNumber(sequenceNumber)
-                .WithDataTimestamp(timestamp, _baseClient.GetTimeOffset());
+        {
+            if (timestamp != null)
+                _baseClient.UpdateTimeOffset(timestamp.Value);
+
+            return new DataEvent<T>(BitvavoExchange.Metadata.Id, update, receiveTime, originalData)
+               .WithUpdateType(SocketUpdateType.Update)
+               .WithStreamId(channel)
+               .WithSymbol(symbol)
+               .WithSequenceNumber(sequenceNumber)
+               .WithDataTimestamp(timestamp, _baseClient.GetTimeOffset());
+        }
     }
 }
