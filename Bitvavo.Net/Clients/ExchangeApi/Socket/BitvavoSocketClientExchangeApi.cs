@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Net.WebSockets;
 using System.Threading;
 using System.Threading.Tasks;
@@ -71,26 +70,12 @@ namespace Bitvavo.Net.Clients.ExchangeApi
         /// <inheritdoc />
         public IBitvavoSocketClientExchangeSharedApi SharedApi => _sharedApi;
 
-        protected override bool ConnectionCanBeUsedFor(SocketConnection connection, string address, bool authenticated, IMessageProcessor? processor, string? topic = null)
+        protected override bool SubscriptionsAreCompatible(Subscription existingSubscription, Subscription newSubscription)
         {
-            if (!base.ConnectionCanBeUsedFor(connection, address, authenticated, processor, topic))
-                return false;
-
-            // CryptoExchange.Net handles identical route sets. Isolate partial overlaps so closing a batch
-            // cannot unsubscribe a symbol that another batch on the same socket still needs.
-            return processor is not Subscription subscription || !connection.Subscriptions.Any(existing =>
-            {
-                var existingRoutes = existing.MessageRouter.Routes;
-                var incomingRouter = subscription.MessageRouter;
-                if (existingRoutes.Length == incomingRouter.Routes.Length && existingRoutes.All(incomingRouter.ContainsCheck))
-                    return false;
-
-                if (existing is BitvavoTradingSubscription current && subscription is BitvavoTradingSubscription incoming
-                    && (current.AllSymbols || incoming.AllSymbols))
-                    return true;
-
-                return existingRoutes.Any(route => route.TopicFilter != null && incomingRouter.ContainsCheck(route));
-            });
+            // A wildcard account subscription overlaps every market on the same connection.
+            return existingSubscription is not BitvavoTradingSubscription existing
+                || newSubscription is not BitvavoTradingSubscription incoming
+                || existing.AllSymbols == incoming.AllSymbols;
         }
 
         internal Task<WebSocketResult<UpdateSubscription>> SubscribeToUpdatesAsync(Subscription subscription, CancellationToken ct)

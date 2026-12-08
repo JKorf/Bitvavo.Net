@@ -98,6 +98,49 @@ namespace Bitvavo.Net.UnitTests
             });
         }
 
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public async Task AccountSubscriptionsShareAConnectionOnlyWhenWildcardScopeMatches(bool firstAllSymbols, bool secondAllSymbols)
+        {
+            using var client = new BitvavoSocketClient(opts => opts.ApiCredentials = new BitvavoCredentials("123", "456"));
+            using var ct = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var trading = client.ExchangeApi.Trading;
+
+            ConfigureSocket();
+            var first = await SubscribeAsync(firstAllSymbols);
+            ConfigureSocket();
+            var second = await SubscribeAsync(secondAllSymbols);
+
+            Assert.That(first.Success, Is.True, first.Error?.ToString());
+            Assert.That(second.Success, Is.True, second.Error?.ToString());
+            Assert.That(first.Data!.SocketId == second.Data!.SocketId, Is.EqualTo(firstAllSymbols == secondAllSymbols));
+
+            Task<WebSocketResult<UpdateSubscription>> SubscribeAsync(bool allSymbols)
+                => allSymbols
+                    ? trading.SubscribeToUserDataUpdatesAsync(_ => { }, null, ct.Token)
+                    : trading.SubscribeToUserDataUpdatesAsync("BTC-EUR", _ => { }, null, ct.Token);
+
+            void ConfigureSocket()
+            {
+                var socket = TestHelpers.ConfigureSocketClient(client, "wss://ws.bitvavo.com/v2");
+                socket.OnMessageSend += message =>
+                {
+                    using var request = JsonDocument.Parse(message);
+                    var action = request.RootElement.GetProperty("action").GetString();
+                    if (action == "authenticate")
+                    {
+                        socket.InvokeMessage("""{"event":"authenticate"}""");
+                    }
+                    else if (action == "subscribe")
+                    {
+                        var requestId = request.RootElement.GetProperty("requestId").GetInt32();
+                        socket.InvokeMessage(JsonSerializer.Serialize(new { @event = "subscribed", requestId }));
+                    }
+                };
+            }
+        }
+
         [TestCase("ticker", false)]
         [TestCase("ticker", true)]
         [TestCase("ticker24h", false)]
