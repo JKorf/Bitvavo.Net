@@ -28,7 +28,7 @@ namespace Bitvavo.Net.Clients.ExchangeApi
     internal partial class BitvavoSocketClientExchangeApi : SocketApiClient<BitvavoEnvironment, BitvavoAuthenticationProvider, BitvavoCredentials>, IBitvavoSocketClientExchangeApi
     {
         #region fields
-        private readonly BitvavoSocketClientExchangeSharedApi _sharedApi;
+        private readonly Lazy<BitvavoSocketClientExchangeSharedApi> _sharedApi;
 
         protected override ErrorMapping ErrorMapping => BitvavoErrors.Errors;
         #endregion
@@ -54,7 +54,7 @@ namespace Bitvavo.Net.Clients.ExchangeApi
             Account = new BitvavoSocketClientExchangeApiAccount(this);
             ExchangeData = new BitvavoSocketClientExchangeApiExchangeData(_logger, this);
             Trading = new BitvavoSocketClientExchangeApiTrading(_logger, this, options.OperatorId);
-            _sharedApi = new BitvavoSocketClientExchangeSharedApi(this);
+            _sharedApi = new(() => new BitvavoSocketClientExchangeSharedApi(this));
         }
         #endregion
 
@@ -68,7 +68,7 @@ namespace Bitvavo.Net.Clients.ExchangeApi
             => new BitvavoAuthenticationProvider(credentials);
 
         /// <inheritdoc />
-        public IBitvavoSocketClientExchangeSharedApi SharedApi => _sharedApi;
+        public IBitvavoSocketClientExchangeSharedApi SharedApi => _sharedApi.Value;
 
         protected override bool SubscriptionsAreCompatible(Subscription existingSubscription, Subscription newSubscription)
         {

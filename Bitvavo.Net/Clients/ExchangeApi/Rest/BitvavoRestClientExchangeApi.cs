@@ -20,7 +20,7 @@ namespace Bitvavo.Net.Clients.ExchangeApi
     internal partial class BitvavoRestClientExchangeApi : RestApiClient<BitvavoEnvironment, BitvavoAuthenticationProvider, BitvavoCredentials>, IBitvavoRestClientExchangeApi
     {
         #region fields 
-        private readonly BitvavoRestClientExchangeSharedApi _sharedApi;
+        private readonly Lazy<BitvavoRestClientExchangeSharedApi> _sharedApi;
 
         protected override ErrorMapping ErrorMapping => BitvavoErrors.Errors;
 
@@ -47,13 +47,13 @@ namespace Bitvavo.Net.Clients.ExchangeApi
             ExchangeData = new BitvavoRestClientExchangeApiExchangeData(_logger, this);
             Trading = new BitvavoRestClientExchangeApiTrading(_logger, this, options.OperatorId);
 
-            _sharedApi = new BitvavoRestClientExchangeSharedApi(this);
+            _sharedApi = new(() => new BitvavoRestClientExchangeSharedApi(this));
         }
         #endregion
 
 
         /// <inheritdoc />
-        public IBitvavoRestClientExchangeSharedApi SharedApi => _sharedApi;
+        public IBitvavoRestClientExchangeSharedApi SharedApi => _sharedApi.Value;
 
         /// <inheritdoc />
         protected override IMessageSerializer CreateSerializer() => new SystemTextJsonMessageSerializer(BitvavoExchange._serializerContext);
