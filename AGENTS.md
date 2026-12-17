@@ -36,13 +36,82 @@ The example test builds the programs. The live REST and WebSocket integration fi
 
 ## Implementation conventions
 
-- Preserve CRLF line endings in edited files.
-- Start from the matching interface and a neighboring implementation. Update the interface, XML documentation, model and source-generated JSON metadata when they change together.
-- Use `Symbol` for a trading market and `Quantity` for amount or volume. Use existing enum conventions for fixed sets of values and retain string or numeric types for open-ended values.
-- Where applicable, order endpoint parameters as symbol, ID filters, start and end times, page and page size or limit, then the cancellation token.
-- Keep the configured `OperatorId` as the default for trading requests that require one. Use the optional endpoint override when supplied.
-- Preserve signing, request serialization, and rate limits. Use the exchange defaults for parameter serialization, with field overrides for exceptions.
-- Match Shared API capabilities to the actual transport and spot behavior. Use the existing fixture tests for changes to requests, response mappings, and subscription routing.
+REST and WebSocket clients expose `ExchangeApi`. Route REST methods to the matching topic (`Account`, `ExchangeData`, `Trading`) where available. Check the socket interface for the supported topics (`Account`, `ExchangeData`, `Trading`). Keep the configured `OperatorId` as the default for trading requests that require one. Use the optional endpoint override when supplied.
+
+- Use CRLF line endings.
+- Use `IEnumerable<T>` for collection inputs and arrays (`T[]`) for collection outputs and model properties. Preserve existing public signatures.
+- Update public interfaces, XML documentation and implementations together. Preserve request metadata, signing, rate limits, cancellation and compatibility across target frameworks.
+- Use `SharedApi` for new shared capabilities. Verify capability support and parameter rules against native spot behavior on each transport.
+- Register new wire types in [BitvavoSourceGenerationContext](Bitvavo.Net/Converters/BitvavoSourceGenerationContext.cs).
+- Extend [RestRequestTests](Bitvavo.Net.UnitTests/RestRequestTests.cs) and the matching [endpoint fixtures](Bitvavo.Net.UnitTests/Endpoints/) when REST behavior changes.
+- Test WebSocket queries in [SocketRequestTests](Bitvavo.Net.UnitTests/SocketRequestTests.cs) with the matching [request fixtures](Bitvavo.Net.UnitTests/Socket/).
+- Extend [SocketSubscriptionTests](Bitvavo.Net.UnitTests/SocketSubscriptionTests.cs) and the matching [subscription fixtures](Bitvavo.Net.UnitTests/Subscriptions/) for stream changes.
+
+## Naming
+
+Use these terms for new public C# names when they describe the same concept. Preserve Bitvavo's exact field names and values in JSON mappings, requests, and XML documentation.
+
+| Bitvavo term | Library term |
+| --- | --- |
+| Market or Instrument | Symbol |
+| Currency | Asset |
+| Amount, Size or Volume denoting a quantity | Quantity |
+| Chain | Network |
+| Execution or Fill | Trade |
+| Commission | Fee |
+
+## Enums
+
+- Use an enum for a bounded set of strings or integers that represent categories or states.
+- Use `string` for open-ended network names in parameters and models. Preserve the exact spelling and casing because supported networks change frequently.
+- Annotate the enum with `[JsonConverter(typeof(EnumConverter<ENUMTYPE>))]`, replacing `ENUMTYPE` with the enum's name.
+- Map each member with `[Map("STRINGORINTVALUE")]`. Quote integer codes too, for example `[Map("1")]`.
+- Write each member's XML summary as `["<c>JSONVALUE</c>"] VALUEDESCRIPTION`. Use the exact mapped value, including casing.
+
+## Models
+
+- Use `int` or `long` for whole numbers. Choose the type that covers the field's maximum range.
+- Use `DateTime` for timestamps, including those encoded as integers.
+- Use `decimal` for any numeric field that can have a fractional part, even when the API sends it as a JSON string.
+- Use nullable annotations (`?`) for response properties that may be null, omitted, or empty. A count can usually be non-nullable because zero is a valid count. Use `decimal?` for `LastTradePrice` when no trade price is available, since zero would represent an actual price.
+- Use `ArrayConverter<T>` when a JSON array represents a single C# object. Map each position with `[ArrayProperty(index)]`, as in [BitvavoKline.cs](Bitvavo.Net/Objects/Models/BitvavoKline.cs).
+- Write each property's XML summary as `["<c>JSONVALUE</c>"] VALUEDESCRIPTION`, using the JSON field name for `JSONVALUE`.
+
+## Endpoints
+
+Keep API-wide serialization defaults in [BitvavoExchange](Bitvavo.Net/BitvavoExchange.cs). Build parameters with `new Parameters(BitvavoExchange._parameterSerializationSettings)`. The default decimal format is a string.
+
+Pass typed values directly to `parameters.Add`. Override serialization when adding a field only if its wire format differs from the applicable defaults.
+
+Make optional API parameters nullable and default them to `null`. End every endpoint signature with `CancellationToken ct = default` and forward `ct` to the underlying call.
+
+Keep parameters in this order, skipping groups that do not apply.
+
+1. Symbol type or product category
+2. Symbol
+3. ID filters
+4. Other value filters
+5. Timestamp filters
+6. Limit, offset, and other pagination filters
+7. Cancellation token
+
+Use `/// <inheritdoc />` on the concrete method. Document the REST interface method with the following template. Include one `<param>` per parameter in signature order, using the C# parameter name in `name` and the exact API field name in `<c>`.
+
+```csharp
+/// <summary>
+/// ENDPOINT DESCRIPTION
+/// <para>
+/// Docs:<br />
+/// <a href="ENDPOINTDOCUMENTATIONURL" /><br />
+/// Endpoint:<br />
+/// ENDPOINTMETHOD ENDPOINTPATH<br />
+/// </para>
+/// </summary>
+/// <param name="type">["<c>JSONFIELDNAME</c>"] PARAMETERDESCRIPTION</param>
+/// <param name="ct">Cancellation token</param>
+```
+
+For WebSocket requests and subscriptions, document the native operation or stream pattern in the endpoint block. Document callback parameters, cancellation and the returned subscription for streams.
 
 ## AI documentation ownership
 
